@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>석차 조회 (로그인 필요)</title>
+<style>
+  :root { --bg:#0b1020; --card:#141933; --text:#e9ecf8; --muted:#98a3c7; --accent:#7aa2ff; }
+  * { box-sizing: border-box; }
+  html,body { height: 100%; margin: 0; }
+  body {
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, Noto Sans KR, Apple SD Gothic Neo, sans-serif;
+    background: radial-gradient(1200px 600px at 70% -10%, #1c2455 0%, #0b1020 60%);
+    color: var(--text);
+    display: grid; place-items: center;
+  }
+  .wrap { width: min(900px, 92vw); margin: 48px 0 64px; }
+  .card {
+    background: linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.02));
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 18px; padding: 22px; box-shadow: 0 20px 60px rgba(0,0,0,0.35);
+    backdrop-filter: blur(6px);
+  }
+  h1 { margin: 6px 0 12px; font-size: clamp(22px, 2.8vw, 30px); letter-spacing: -0.2px; text-align:center; }
+  .row { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; margin: 12px 0 6px; }
+  input[type="text"], input[type="password"] {
+    width: 100%; padding: 14px 14px; border-radius: 12px;
+    border: 1px solid rgba(255,255,255,0.14); background: #0e1430; color: var(--text);
+    font-size: 16px; outline: none;
+  }
+  input::placeholder { color: #8591bb; }
+  button {
+    padding: 12px 16px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.14);
+    background: #1c2760; color: var(--text); cursor: pointer; font-weight: 600;
+  }
+  button:hover { filter: brightness(1.07); }
+  .result {
+    margin-top: 14px; padding: 14px; border-radius: 12px; background: #121737; border: 1px solid rgba(255,255,255,0.08);
+  }
+  .result .big { font-size: clamp(22px, 4.5vw, 40px); font-weight: 800; }
+  .result .dim { color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+  th, td { border-bottom: 1px dashed rgba(255,255,255,0.08); padding: 10px 8px; text-align: center; }
+  th { color: var(--muted); font-weight: 600; }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 8px; }
+  details { margin-top: 18px; }
+  summary { cursor: pointer; font-weight: 700; }
+  .badge { background:#203273; border:1px solid rgba(255,255,255,0.18); padding:2px 8px; border-radius:999px; font-size:12px; margin-left:6px; }
+  .footer { text-align:center; color:#8fa0ce; font-size:12px; margin-top:18px; }
+  #loginCard { text-align:center; }
+  #errorMsg { color:tomato; font-size:14px; margin-top:10px; display:none; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- 로그인 카드 -->
+    <div id="loginCard" class="card">
+      <h1>로그인</h1>
+      <p>학번(예: 2반 12번 → 2212)을 입력하세요</p>
+      <div class="row">
+        <input id="pwInput" type="password" placeholder="학번 4자리" maxlength="4" />
+        <button id="loginBtn">입장</button>
+      </div>
+      <div id="errorMsg">잘못된 학번입니다.</div>
+    </div>
+
+    <!-- 본문 카드 (처음엔 숨김) -->
+    <div id="mainCard" class="card" style="display:none;">
+      <h1>석차 조회</h1>
+      <p class="lead">이름을 입력하면 석차를 알려줍니다. (반: 2)</p>
+
+      <div class="row">
+        <input id="nameInput" type="text" list="nameList" placeholder="예: 이수연" />
+        <button id="searchBtn">조회</button>
+      </div>
+      <p class="hint">정확한 이름으로 검색하세요. 공백은 무시됩니다. 영문 이름은 대소문자를 구분하지 않습니다.</p>
+
+      <div id="resultBox" class="result" style="display:none;"></div>
+
+      <details>
+        <summary>전체 명단 보기 <span class="badge" id="countBadge"></span></summary>
+        <table id="fullTable" aria-label="전체 명단">
+          <thead>
+            <tr><th>반</th><th>번호</th><th>이름</th><th>석차</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </details>
+
+      <div class="footer">© 석차 조회 도구 — 오프라인에서도 작동하는 단일 HTML 파일</div>
+    </div>
+  </div>
+
+<datalist id="nameList"></datalist>
+
+<script>
+  // ---- 데이터 (프로그램 내장) ----
+  const DATA = [
+    {ban:2, no:1,  name:"VIKTORIYA ALEKS", rank:134},
+    {ban:2, no:2,  name:"강은서", rank:120},
+    {ban:2, no:3,  name:"권하연", rank:137},
+    {ban:2, no:4,  name:"김선진", rank:106},
+    {ban:2, no:5,  name:"김언서", rank:49},
+    {ban:2, no:6,  name:"김정민", rank:120},
+    {ban:2, no:7,  name:"명예담", rank:87},
+    {ban:2, no:8,  name:"문지영", rank:32},
+    {ban:2, no:9,  name:"박경란", rank:81},
+    {ban:2, no:10, name:"박민주", rank:90},
+    {ban:2, no:11, name:"신다연", rank:73},
+    {ban:2, no:12, name:"신유하", rank:48},
+    {ban:2, no:13, name:"양지유", rank:91},
+    {ban:2, no:14, name:"이수연", rank:13},
+    {ban:2, no:15, name:"이현주", rank:91},
+    {ban:2, no:16, name:"이효린", rank:108},
+    {ban:2, no:17, name:"장유빈", rank:75},
+    {ban:2, no:19, name:"조하나", rank:51},
+    {ban:2, no:20, name:"하연서", rank:17},
+  ];
+
+  // 학번 리스트 생성 (형식: 2반 → 앞자리 2, 두 자리 번호)
+  const VALID_PW = DATA.map(r => "2" + String(r.ban) + String(r.no).padStart(2,"0"));
+
+  // 유틸: 공백 제거 + NFC 정규화 + 소문자
+  const norm = (s) => s ? s.normalize('NFC').replace(/\s+/g,'').toLowerCase() : "";
+
+  // datalist & 표 채우기
+  const nameList = document.getElementById('nameList');
+  const tbody = document.querySelector('#fullTable tbody');
+  const countBadge = document.getElementById('countBadge');
+  DATA.forEach(row => {
+    const opt = document.createElement('option');
+    opt.value = row.name;
+    nameList.appendChild(opt);
+
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${row.ban}</td><td>${row.no}</td><td>${row.name}</td><td>${row.rank}</td>`;
+    tbody.appendChild(tr);
+  });
+  countBadge.textContent = DATA.length + "명";
+
+  // 검색 로직
+  const input = document.getElementById('nameInput');
+  const btn = document.getElementById('searchBtn');
+  const box = document.getElementById('resultBox');
+
+  function search() {
+    const q = norm(input.value);
+    if (!q) {
+      box.style.display = "none";
+      return;
+    }
+    const hit = DATA.find(r => norm(r.name) === q);
+    if (hit) {
+      box.style.display = "block";
+      box.innerHTML = `
+        <div class="big">${hit.name}</div>
+        <div class="dim">반 ${hit.ban} / 번호 ${hit.no}</div>
+        <div style="margin-top:10px;font-size:18px;">석차: <b style="font-size:22px;">${hit.rank}</b></div>
+      `;
+    } else {
+      // 부분 일치 후보 제시
+      const cand = DATA.filter(r => norm(r.name).includes(q)).slice(0,5).map(r => r.name);
+      box.style.display = "block";
+      box.innerHTML = cand.length
+        ? `일치하는 이름이 없습니다. 혹시 <b>${cand.join("</b>, <b>")}</b> 를 찾으셨나요?`
+        : `일치하는 이름이 없습니다. 철자를 확인하세요.`;
+    }
+  }
+
+  btn.addEventListener('click', search);
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') search(); });
+
+  // 로그인 로직
+  const loginBtn = document.getElementById('loginBtn');
+  const pwInput = document.getElementById('pwInput');
+  const loginCard = document.getElementById('loginCard');
+  const mainCard = document.getElementById('mainCard');
+  const errorMsg = document.getElementById('errorMsg');
+
+  function login() {
+    const pw = pwInput.value.trim();
+    if (VALID_PW.includes(pw)) {
+      loginCard.style.display = "none";
+      mainCard.style.display = "block";
+    } else {
+      errorMsg.style.display = "block";
+    }
+  }
+
+  loginBtn.addEventListener('click', login);
+  pwInput.addEventListener('keydown', e => { if (e.key === "Enter") login(); });
+</script>
+</body>
+</html>
